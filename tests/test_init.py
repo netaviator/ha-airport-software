@@ -209,3 +209,13 @@ async def test_dashboard_script_is_served_and_loaded(hass):
 
 async def test_setup_without_frontend_does_nothing(hass):
     assert await async_setup(hass, {})
+
+
+async def test_setup_session_identifies_the_integration(hass):
+    entry = _minimal_entry(hass)
+    await _setup(hass, entry)
+
+    session = hass.data[DOMAIN][entry.entry_id]["session"]
+    manifest = Path(__file__).parents[1] / "custom_components/airport_software/manifest.json"
+    version = json.loads(manifest.read_text())["version"]
+    assert session.headers["User-Agent"] == f"ha-airport-software/{version}"

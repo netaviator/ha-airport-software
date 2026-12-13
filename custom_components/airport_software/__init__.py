@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 from functools import partial
 
-import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -25,6 +24,7 @@ from .const import (
 from .coordinator import AirportSoftwareCoordinator, QualificationCoordinator, TowerDutyCoordinator
 from .frontend_setup import async_register_dashboard
 from .schedule import async_setup_schedule
+from .session import create_session
 from .storage import async_load_cookies, async_save_cookies, cookie_store
 
 PLATFORMS = ["binary_sensor", "sensor"]
@@ -38,11 +38,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    # A dedicated session (not HA's shared one) so this integration's
-    # authenticated cookies never mix with other integrations' requests
-    # to the same or other hosts. All coordinators below share this one
-    # client/session — they're one login, not three.
-    session = aiohttp.ClientSession()
+    # All coordinators below share this one client/session: one login, not three.
+    session = create_session()
     store = cookie_store(hass, entry.entry_id)
     client = AirportSoftwareClient(
         session=session,

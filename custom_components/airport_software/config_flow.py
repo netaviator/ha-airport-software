@@ -5,7 +5,6 @@ import logging
 import re
 from typing import Any
 
-import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
@@ -22,6 +21,7 @@ from .const import (
     DEFAULT_FREE_REST_OF_DAY_CUTOFF,
     DOMAIN,
 )
+from .session import create_session
 from .storage import cookie_store
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +64,7 @@ STEP_USER_SCHEMA = vol.Schema(
 
 async def _async_validate(data: dict[str, Any]) -> None:
     """Raise InvalidAuth or ConnectionError if the credentials don't work."""
-    async with aiohttp.ClientSession() as session:
+    async with create_session() as session:
         client = AirportSoftwareClient(
             session,
             data[CONF_BASE_URL],

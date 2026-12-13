@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
@@ -180,3 +180,19 @@ async def test_reauth_deletes_stored_cookies(hass, hass_storage):
         await hass.async_block_till_done()
 
     assert key not in hass_storage
+
+
+async def test_validation_session_identifies_the_integration(hass):
+    with patch(
+        "custom_components.airport_software.config_flow.AirportSoftwareClient"
+    ) as client_class, patch(
+        "custom_components.airport_software.async_setup_entry", return_value=True
+    ):
+        client_class.return_value.async_get_status = AsyncMock(return_value=[])
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        await hass.config_entries.flow.async_configure(result["flow_id"], REQUIRED_INPUT)
+
+    session = client_class.call_args.args[0]
+    assert session.headers["User-Agent"].startswith("ha-airport-software/")
