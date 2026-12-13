@@ -11,6 +11,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.airport_software.const import DOMAIN
+from custom_components.airport_software.schedule import fetch_minute
 from custom_components.airport_software.models import (
     AircraftStatus,
     QualificationStatus,
@@ -20,6 +21,7 @@ from tests.conftest import load_fixture
 from tests.test_init import ENTRY_DATA
 
 BERLIN = ZoneInfo("Europe/Berlin")
+MINUTE = "custom_components.airport_software.schedule.fetch_minute"
 CLIENT = "custom_components.airport_software.client.AirportSoftwareClient."
 
 
@@ -36,7 +38,7 @@ def _qualification(days: int = 15) -> QualificationStatus:
 
 
 @asynccontextmanager
-async def running(hass, freezer, start, **entry_kwargs):
+async def running(hass, freezer, start, minute=0, **entry_kwargs):
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to(start)
     entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, **entry_kwargs)
@@ -48,7 +50,9 @@ async def running(hass, freezer, start, **entry_kwargs):
     )
     with patch(CLIENT + "async_get_status", mocks.status), patch(
         CLIENT + "async_get_tower_duty_page", mocks.tower
-    ), patch(CLIENT + "async_get_next_expiring_qualification", mocks.qualification):
+    ), patch(CLIENT + "async_get_next_expiring_qualification", mocks.qualification), patch(
+        MINUTE, return_value=minute
+    ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         for mock in vars(mocks).values():
@@ -91,7 +95,7 @@ async def test_failed_status_fetch_retries_next_hour(hass, freezer):
 async def test_daily_data_fetched_once_per_day(hass, freezer):
     async with running(hass, freezer, at(14, 6)) as run:
         await walk(hass, freezer, at(14, 6), at(15, 6))
-        # setup already fetched on the 14th; the next day's fetch is at 07:01
+        # setup already fetched on the 14th; the next day's fetch is in the 07:00 hour
         assert run.tower.await_count == 0
         await walk(hass, freezer, at(15, 6), at(16, 6))
         assert run.tower.await_count == 1
@@ -101,9 +105,9 @@ async def test_daily_data_fetched_once_per_day(hass, freezer):
 async def test_failed_daily_fetch_retries_next_hour(hass, freezer):
     async with running(hass, freezer, at(13, 23)) as run:
         run.tower.side_effect = [ConnectionError("down"), load_fixture("kalender.html")]
-        await go_to(hass, freezer, at(14, 7, 1))
-        await go_to(hass, freezer, at(14, 8, 1))
-        await go_to(hass, freezer, at(14, 9, 1))
+        await go_to(hass, freezer, at(14, 7))
+        await go_to(hass, freezer, at(14, 8))
+        await go_to(hass, freezer, at(14, 9))
         assert run.tower.await_count == 2
 
 
@@ -181,3 +185,23 @@ async def test_yesterdays_estimate_is_dropped_after_midnight(hass, freezer):
         await go_to(hass, freezer, at(15, 0, 5))
 
         assert run.data["coordinator"].data["D-ABCD"] == _booked_at_ten()
+
+
+async def test_status_is_fetched_at_the_chosen_minute_of_the_hour(hass, freezer):
+    times = []
+    async with running(hass, freezer, at(14, 6), minute=37) as run:
+        run.status.side_effect = (
+            lambda: times.append(dt.datetime.now(BERLIN).strftime("%H:%M")) or []
+        )
+        await walk(hass, freezer, at(14, 6), at(14, 16))
+    assert times == ["07:37", "12:37", "15:37"]
+
+
+def test_fetch_minute_is_spread_over_the_hour_and_stable():
+    moments = [at(day, hour) for day in range(1, 29) for hour in (7, 12, 15)]
+    minutes = [fetch_minute("entry-a", moment) for moment in moments]
+
+    assert all(0 <= minute < 60 for minute in minutes)
+    assert len(set(minutes)) > 30
+    assert minutes == [fetch_minute("entry-a", moment) for moment in moments]
+    assert minutes != [fetch_minute("entry-b", moment) for moment in moments]

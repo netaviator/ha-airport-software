@@ -51,7 +51,9 @@ a day, Home Assistant local time):
 | Tower duty | once a day, from 07:00 | who is on duty is worked out from the saved calendar |
 | Qualification | once a day, from 07:00 | remaining days follow the date |
 
-A failed fetch is retried hourly until 21:00. Nothing is scheduled between 22:00
+The times are approximate: each scheduled fetch runs at a minute within that
+hour which varies by installation and day. A failed fetch is retried hourly
+until 21:00. Nothing is scheduled between 22:00
 and 06:00. A restart or reload fetches once. For a fresh value at any time, call
 `homeassistant.update_entity` on one of the entities (for example from a
 dashboard button). The entry's "disable polling" option stops all scheduled
