@@ -69,6 +69,20 @@ Assistant's `.storage` directory, so it does not log in again after a restart.
 Those cookies give access to your account. They are deleted when the password is
 rejected, on re-authentication and when you remove the integration.
 
+## Dashboard
+
+The integration ships a dashboard that builds itself from your aircraft. Go to
+**Settings → Dashboards → Add dashboard** and pick **Airport software** under
+community dashboards. If it is not listed, reload the browser page. You can also
+create an empty dashboard and set this in its raw configuration editor:
+
+```yaml
+strategy:
+  type: custom:airport-software
+```
+
+"Refresh aircraft" fetches the aircraft status from the site right away.
+
 ## Installation
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=netaviator&repository=ha-airport-software&category=integration)

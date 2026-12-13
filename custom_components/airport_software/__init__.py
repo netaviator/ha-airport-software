@@ -8,6 +8,8 @@ import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 
 from .client import AirportSoftwareClient
 from .const import (
@@ -21,11 +23,18 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import AirportSoftwareCoordinator, QualificationCoordinator, TowerDutyCoordinator
+from .frontend_setup import async_register_dashboard
 from .schedule import async_setup_schedule
 from .storage import async_load_cookies, async_save_cookies, cookie_store
 
 PLATFORMS = ["binary_sensor", "sensor"]
 _LOGGER = logging.getLogger(__name__)
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    await async_register_dashboard(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

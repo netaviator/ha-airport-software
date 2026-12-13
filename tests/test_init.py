@@ -1,8 +1,12 @@
-from unittest.mock import patch
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.airport_software import async_setup
 from custom_components.airport_software.const import DOMAIN
 from custom_components.airport_software.models import AircraftStatus
 from custom_components.airport_software.storage import (
@@ -187,3 +191,21 @@ async def test_remove_entry_deletes_stored_cookies(hass, hass_storage):
     await hass.async_block_till_done()
 
     assert key not in hass_storage
+
+
+async def test_dashboard_script_is_served_and_loaded(hass):
+    hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
+    hass.config.components.add("frontend")
+
+    with patch("custom_components.airport_software.frontend_setup.add_extra_js_url") as add_js:
+        assert await async_setup(hass, {})
+
+    (paths,) = hass.http.async_register_static_paths.await_args.args
+    assert paths[0].url_path == "/airport_software/dashboard.js"
+    assert Path(paths[0].path).is_file()
+    version = json.loads((Path(paths[0].path).parents[1] / "manifest.json").read_text())["version"]
+    add_js.assert_called_once_with(hass, f"/airport_software/dashboard.js?v={version}")
+
+
+async def test_setup_without_frontend_does_nothing(hass):
+    assert await async_setup(hass, {})
